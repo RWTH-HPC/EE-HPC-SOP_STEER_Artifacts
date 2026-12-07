@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jube>
+    <benchmark name="miniFE_2_energy" outpath="jube-runs2">
+        <comment>miniFE</comment>
+
+    <parameterset name="system_pset" init_with="platform.xml:systemParameter">
+        <parameter name="executable">/home/user/apps/miniFE/miniFE-master/openmp/src/miniFE.x</parameter>
+        <parameter name="load_imbalance">300</parameter>
+        <parameter name="grid_size">630</parameter>
+        <parameter name="args_miniFE">-load_imbalance ${load_imbalance} -nx ${grid_size} -ny ${grid_size} -nz ${grid_size}</parameter>
+        <parameter name="args_exec">${args_miniFE} | sed 's/^/with tool: /'</parameter>
+        <parameter name="taskspernode" mode="python" type="int">int(96/$threadspertask)</parameter>
+        <parameter name="threadspertask" type="int">4,8,12,24</parameter>
+        <parameter name="nodes" type="int">1</parameter>
+        <parameter name="timelimit" type="int">30</parameter>
+        <parameter name="queue">c23ms</parameter>
+        <parameter name="account">proj01</parameter>
+        <parameter name="additional_job_config">#SBATCH --exclusive --hwctr=likwid</parameter>
+        <parameter name="env">
+export OMP_PLACES=cores
+export OMP_PROC_BIND=close
+export LIB_DCB=/home/user/otf-cpt/BUILD/libOTFCPT.so
+ml likwid/5.4.1
+        </parameter>
+        <parameter name="preprocess">likwid-mpirun -np ${taskspernode} -t ${threadspertask} -d -g ENERGY ${executable} ${args_miniFE} | sed 's/^/no tool: /'</parameter>
+    </parameterset>
+
+    <parameterset name="eset" init_with="platform.xml:executeset">
+        <parameter name="starter">likwid-mpirun</parameter>
+        <parameter name="args_starter">-np ${taskspernode} -t ${threadspertask} -d -g ENERGY env LD_PRELOAD=$LIB_DCB OMP_TOOL_LIBRARIES=$LIB_DCB</parameter>
+    </parameterset>
+
+    <step name="run" iterations="5">
+        <use>eset</use>
+        <use>system_pset</use>
+        <use from="platform.xml">executesub</use>
+        <use from="platform.xml">jobfiles</use>
+
+        <do done_file="${done_file}">${submit} ${submit_script}</do>
+    </step>
+
+    <patternset name="slurm">
+        <pattern name="slurm_job_id">Submitted\s*batch\s*job\s*${jube_pat_int}</pattern>
+    </patternset>
+
+    <patternset name="miniFE">
+        <pattern name="total_time_no_tool" type="float">no tool: Total Program Time:\s*${jube_pat_fp}</pattern>
+        <pattern name="total_time_with_tool" type="float">with tool: Total Program Time:\s*${jube_pat_fp}</pattern>
+        <pattern name="time_to_bind" type="float">no tool: Total Program Time:\s*${jube_pat_fp}</pattern>
+        <pattern name="imbalance_tool" type="int">with tool:   load_imbalance:\s*${jube_pat_int}</pattern>
+        <pattern name="imbalance_no_tool" type="int">no tool:   load_imbalance:\s*${jube_pat_int}</pattern>
+        <pattern name="energy_stat_no_tool" type="float">no tool: \|\s+Energy \[J\] STAT\s+\|\s*${jube_pat_fp}</pattern>
+        <pattern name="power_stat_no_tool" type="float">no tool: \|\s+Power \[W\] STAT\s+\|\s*${jube_pat_fp}</pattern>
+        <pattern name="energy_stat_with_tool" type="float">with tool: \|\s+Energy \[J\] STAT\s+\|\s*${jube_pat_fp}</pattern>
+        <pattern name="power_stat_with_tool" type="float">with tool: \|\s+Power \[W\] STAT\s+\|\s*${jube_pat_fp}</pattern>
+    </patternset>
+
+    <analyser name="miniFE_analyser" reduce="true">
+        <analyse step="run">
+            <file use="slurm">stdout</file>
+            <file use="miniFE">job.out</file>
+        </analyse>
+    </analyser>
+
+    <result>
+        <use>miniFE_analyser</use>
+
+        <table name="miniFE_2_energy" sort="taskspernode,threadspertask" style="csv">
+            <column>nodes</column>
+            <column>taskspernode</column>
+            <column>threadspertask</column>
+            <column>slurm_job_id</column>
+            <column title="no_tool_cnt">total_time_no_tool_cnt</column>
+            <column title="with_tool_cnt">total_time_with_tool_cnt</column>
+            <column title="time_no_tool_min" format="e">total_time_no_tool_min</column>
+            <column title="time_no_tool_avg" format="e">total_time_no_tool_avg</column>
+            <column title="time_no_tool_max" format="e">total_time_no_tool_max</column>
+            <column title="time_with_tool_min" format="e">total_time_with_tool_min</column>
+            <column title="time_with_tool_avg" format="e">total_time_with_tool_avg</column>
+            <column title="time_with_tool_max" format="e">total_time_with_tool_max</column>
+            <column title="energy_no_tool_min" format="e">energy_stat_no_tool_min</column>
+            <column title="energy_no_tool_avg" format="e">energy_stat_no_tool_avg</column>
+            <column title="energy_no_tool_max" format="e">energy_stat_no_tool_max</column>
+            <column title="energy_with_tool_min" format="e">energy_stat_with_tool_min</column>
+            <column title="energy_with_tool_avg" format="e">energy_stat_with_tool_avg</column>
+            <column title="energy_with_tool_max" format="e">energy_stat_with_tool_max</column>
+            <column title="power_no_tool_min" format="e">power_stat_no_tool_min</column>
+            <column title="power_no_tool_avg" format="e">power_stat_no_tool_avg</column>
+            <column title="power_no_tool_max" format="e">power_stat_no_tool_max</column>
+            <column title="power_with_tool_min" format="e">power_stat_with_tool_min</column>
+            <column title="power_with_tool_avg" format="e">power_stat_with_tool_avg</column>
+            <column title="power_with_tool_max" format="e">power_stat_with_tool_max</column>
+        </table>
+    </result>
+
+    </benchmark>
+</jube>

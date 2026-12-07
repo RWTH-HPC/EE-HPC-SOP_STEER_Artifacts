@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jube>
+    <benchmark name="exahype2_compare" outpath="jube-runs">
+        <comment>miniFE</comment>
+
+    <parameterset name="system_pset" init_with="platform.xml:systemParameter">
+        <parameter name="executable">./Euler.Release</parameter>
+        <parameter name="args_exahype"></parameter>
+        <parameter name="args_exec">${args_exahype} | sed 's/^/with tool: /'</parameter>
+        <parameter name="taskspernode" mode="python" type="int">int(96/$threadspertask)</parameter>
+        <parameter name="threadspertask" type="int">4,8,12,24</parameter>
+        <parameter name="nodes" type="int">1</parameter>
+        <parameter name="timelimit" type="int">30</parameter>
+        <parameter name="queue">c23ms</parameter>
+        <parameter name="account">proj01</parameter>
+        <parameter name="additional_job_config">#SBATCH --exclusive --hwctr=likwid</parameter>
+        <parameter name="env">
+export OMP_PLACES=cores
+export OMP_PROC_BIND=close
+export LIB_DCB=/home/user/otf-cpt/BUILD/libOTFCPT.so
+export LIB_DCB_agg=/home/user/otf-cpt/BUILD_AGG/libOTFCPT.so
+ml intel/2024a
+ml Python/3.12.3
+ml likwid/5.4.1
+cd /home/user/apps/exahype/Peano-p4/applications/exahype2/euler/breaking-dam
+        </parameter>
+        <parameter name="preprocess">likwid-mpirun -np ${taskspernode} -t ${threadspertask} -d -g ENERGY env LD_PRELOAD=$LIB_DCB_agg OMP_TOOL_LIBRARIES=$LIB_DCB_agg ${executable} ${args_exahype} | sed 's/^/agg tool: /'</parameter>
+    </parameterset>
+
+    <parameterset name="eset" init_with="platform.xml:executeset">
+        <parameter name="starter">likwid-mpirun</parameter>
+        <parameter name="args_starter">-np ${taskspernode} -t ${threadspertask} -d -g ENERGY env LD_PRELOAD=$LIB_DCB OMP_TOOL_LIBRARIES=$LIB_DCB</parameter>
+    </parameterset>
+
+    <step name="run" iterations="5">
+        <use>eset</use>
+        <use>system_pset</use>
+        <use from="platform.xml">executesub</use>
+        <use from="platform.xml">jobfiles</use>
+
+        <do done_file="${done_file}">${submit} ${submit_script}</do>
+    </step>
+
+    <patternset name="slurm">
+        <pattern name="slurm_job_id">Submitted\s*batch\s*job\s*${jube_pat_int}</pattern>
+    </patternset>
+
+    <patternset name="exahype">
+        <pattern name="total_time_no_tool" type="float">agg tool: \|  Runtime \(RDTSC\) \[s\] STAT(?:\s*\|\s*[\d.-]+){3}\s*\|\s*([\d.-]+)</pattern>
+        <pattern name="total_time_with_tool" type="float">with tool: \|  Runtime \(RDTSC\) \[s\] STAT(?:\s*\|\s*[\d.-]+){3}\s*\|\s*([\d.-]+)</pattern>
+        <pattern name="energy_stat_no_tool" type="float">agg tool: \|\s+Energy \[J\] STAT\s+\|\s*${jube_pat_fp}</pattern>
+        <pattern name="power_stat_no_tool" type="float">agg tool: \|\s+Power \[W\] STAT\s+\|\s*${jube_pat_fp}</pattern>
+        <pattern name="energy_stat_with_tool" type="float">with tool: \|\s+Energy \[J\] STAT\s+\|\s*${jube_pat_fp}</pattern>
+        <pattern name="power_stat_with_tool" type="float">with tool: \|\s+Power \[W\] STAT\s+\|\s*${jube_pat_fp}</pattern>
+    </patternset>
+
+    <analyser name="exahype_analyser" reduce="true">
+        <analyse step="run">
+            <file use="slurm">stdout</file>
+            <file use="exahype">job.out</file>
+        </analyse>
+    </analyser>
+
+    <result>
+        <use>exahype_analyser</use>
+
+        <table name="exahype_energy" sort="taskspernode,threadspertask" style="csv">
+            <column>nodes</column>
+            <column>taskspernode</column>
+            <column>threadspertask</column>
+            <column>slurm_job_id</column>
+            <column title="agg_tool_cnt">total_time_no_tool_cnt</column>
+            <column title="with_tool_cnt">total_time_with_tool_cnt</column>
+            <column title="time_agg_tool_min" format="e">total_time_no_tool_min</column>
+            <column title="time_agg_tool_avg" format="e">total_time_no_tool_avg</column>
+            <column title="time_agg_tool_max" format="e">total_time_no_tool_max</column>
+            <column title="time_with_tool_min" format="e">total_time_with_tool_min</column>
+            <column title="time_with_tool_avg" format="e">total_time_with_tool_avg</column>
+            <column title="time_with_tool_max" format="e">total_time_with_tool_max</column>
+            <column title="energy_agg_tool_min" format="e">energy_stat_no_tool_min</column>
+            <column title="energy_agg_tool_avg" format="e">energy_stat_no_tool_avg</column>
+            <column title="energy_agg_tool_max" format="e">energy_stat_no_tool_max</column>
+            <column title="energy_with_tool_min" format="e">energy_stat_with_tool_min</column>
+            <column title="energy_with_tool_avg" format="e">energy_stat_with_tool_avg</column>
+            <column title="energy_with_tool_max" format="e">energy_stat_with_tool_max</column>
+            <column title="power_agg_tool_min" format="e">power_stat_no_tool_min</column>
+            <column title="power_agg_tool_avg" format="e">power_stat_no_tool_avg</column>
+            <column title="power_agg_tool_max" format="e">power_stat_no_tool_max</column>
+            <column title="power_with_tool_min" format="e">power_stat_with_tool_min</column>
+            <column title="power_with_tool_avg" format="e">power_stat_with_tool_avg</column>
+            <column title="power_with_tool_max" format="e">power_stat_with_tool_max</column>
+        </table>
+    </result>
+
+    </benchmark>
+</jube>
