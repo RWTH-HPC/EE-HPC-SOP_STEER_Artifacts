@@ -1,4 +1,4 @@
-# DCB scripts and measurements
+# STEER scripts and measurements
 
 This repository contains the measurement results and the used scripts for the evaluation of STEER. It accompanies the paper
 > **"STEER: A Transparent Power-Aware Load Balancing Library"** by *Tobias Dollenbacher, Cedric Halfen, Masatoshi Kawai, Christian Wassermann, and Christian Terboven*
